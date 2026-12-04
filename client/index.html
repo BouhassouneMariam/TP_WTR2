@@ -10,7 +10,26 @@
   <body>
     <main>
       <h1>Sondages en direct</h1>
-      <p id="connection-status" role="status">Connexion en cours…</p>
+      <form id="connection-form">
+        <label for="pseudo">Pseudo</label>
+        <input id="pseudo" name="pseudo" autocomplete="nickname">
+        <button type="submit">Se connecter</button>
+      </form>
+      <p id="connection-status" role="status"></p>
+
+      <section id="rooms-panel" hidden>
+        <form id="room-form">
+          <label for="room">Salle</label>
+          <select id="room" name="room" required></select>
+          <button type="submit">Rejoindre</button>
+        </form>
+        <p id="room-error" role="status" hidden></p>
+
+        <section id="presence-panel" hidden>
+          <h2 id="presence-title">Présents</h2>
+          <ul id="participants" aria-live="polite"></ul>
+        </section>
+      </section>
     </main>
   </body>
 </html>
