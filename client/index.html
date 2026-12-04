@@ -36,6 +36,14 @@
           <h2 class="poll-question"></h2>
           <p class="poll-status" role="status"></p>
           <ul class="poll-results" aria-live="polite"></ul>
+          <form id="vote-form" hidden>
+            <fieldset>
+              <legend>Votre choix</legend>
+              <div id="vote-choices"></div>
+              <button id="vote-submit" type="submit">Voter</button>
+            </fieldset>
+          </form>
+          <p id="vote-message" role="status"></p>
         </section>
       </section>
     </main>

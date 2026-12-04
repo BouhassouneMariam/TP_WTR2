@@ -15,6 +15,17 @@ type Poll = {
   open: boolean;
 };
 
+type Vote = {
+  pollId: Poll["id"];
+  pseudo: Participant["pseudo"];
+  choice: string;
+};
+
+type RoomPoll = {
+  poll: Poll;
+  votes: Map<Participant["pseudo"], Vote>;
+};
+
 type PollState = {
   poll: Poll;
   results: number[];
@@ -26,6 +37,7 @@ type ClientToServerEvents = {
   "room:join": (room: unknown) => void;
   "poll:open": (payload: unknown, reply: PollReply) => void;
   "poll:close": (room: unknown, reply: PollReply) => void;
+  "poll:vote": (payload: unknown, reply: PollReply) => void;
 };
 
 type ServerToClientEvents = {
@@ -40,7 +52,7 @@ const httpServer = createServer(app);
 const port = 3001;
 const rooms = ["Salle 1", "Salle 2", "Salle 3"];
 const participants = new Map<string, Participant>();
-const polls = new Map<string, PollState>();
+const polls = new Map<string, RoomPoll>();
 const animateurToken = process.env.ANIMATEUR_TOKEN;
 let nextPollId = 1;
 
@@ -69,8 +81,19 @@ function sendParticipants(room: string) {
   io.to(room).emit("room:participants", room, pseudos);
 }
 
-function sendPollState(state: PollState) {
-  const { room } = state.poll;
+function getPollState({ poll, votes }: RoomPoll): PollState {
+  const counts = new Map<string, number>();
+
+  for (const { choice } of votes.values()) {
+    counts.set(choice, (counts.get(choice) ?? 0) + 1);
+  }
+
+  return { poll, results: poll.choices.map((choice) => counts.get(choice) ?? 0) };
+}
+
+function sendPollState(roomPoll: RoomPoll) {
+  const state = getPollState(roomPoll);
+  const { room } = roomPoll.poll;
   io.to(room).emit("poll:state", room, state);
   animateurs.emit("poll:state", room, state);
 }
@@ -133,7 +156,46 @@ io.on("connection", (socket) => {
     }
 
     sendParticipants(room);
-    socket.emit("poll:state", room, polls.get(room) ?? null);
+    const roomPoll = polls.get(room);
+    socket.emit("poll:state", room, roomPoll ? getPollState(roomPoll) : null);
+  });
+
+  socket.on("poll:vote", (payload, reply) => {
+    if (typeof reply !== "function") {
+      return;
+    }
+
+    if (typeof payload !== "object" || payload === null) {
+      return reply({ ok: false, reason: "Le vote est invalide." });
+    }
+
+    const { pollId, choice } = payload as { pollId?: unknown; choice?: unknown };
+    const roomPoll = [...polls.values()].find(({ poll }) => poll.id === pollId);
+    if (!roomPoll) {
+      return reply({ ok: false, reason: "Ce sondage est introuvable ou clôturé." });
+    }
+
+    const { poll, votes } = roomPoll;
+    if (participant.room !== poll.room) {
+      return reply({ ok: false, reason: "Vous n'êtes pas dans la salle de ce sondage." });
+    }
+
+    if (!poll.open) {
+      return reply({ ok: false, reason: "Ce sondage est clôturé." });
+    }
+
+    if (typeof choice !== "string" || !poll.choices.includes(choice)) {
+      return reply({ ok: false, reason: "Ce choix ne fait pas partie du sondage." });
+    }
+
+    const { pseudo } = participant;
+    if (votes.has(pseudo)) {
+      return reply({ ok: false, reason: "Vous avez déjà voté à ce sondage." });
+    }
+
+    votes.set(pseudo, { pollId: poll.id, pseudo, choice });
+    sendPollState(roomPoll);
+    reply({ ok: true });
   });
 
   socket.on("disconnect", () => {
@@ -153,8 +215,8 @@ animateurs.use((socket, next) => {
 
 animateurs.on("connection", (socket) => {
   socket.emit("rooms:list", rooms);
-  for (const [room, state] of polls) {
-    socket.emit("poll:state", room, state);
+  for (const [room, roomPoll] of polls) {
+    socket.emit("poll:state", room, getPollState(roomPoll));
   }
 
   socket.on("poll:open", (payload, reply) => {
@@ -195,13 +257,13 @@ animateurs.on("connection", (socket) => {
       return reply({ ok: false, reason: "Un sondage est déjà ouvert dans cette salle." });
     }
 
-    const state: PollState = {
+    const roomPoll: RoomPoll = {
       poll: { id: nextPollId++, room, question: question.trim(), choices: cleanedChoices, open: true },
-      results: cleanedChoices.map(() => 0),
+      votes: new Map(),
     };
 
-    polls.set(room, state);
-    sendPollState(state);
+    polls.set(room, roomPoll);
+    sendPollState(roomPoll);
     reply({ ok: true });
   });
 
@@ -214,13 +276,13 @@ animateurs.on("connection", (socket) => {
       return reply({ ok: false, reason: "Cette salle n'existe pas." });
     }
 
-    const state = polls.get(room);
-    if (!state?.poll.open) {
+    const roomPoll = polls.get(room);
+    if (!roomPoll?.poll.open) {
       return reply({ ok: false, reason: "Aucun sondage ouvert dans cette salle." });
     }
 
-    state.poll.open = false;
-    sendPollState(state);
+    roomPoll.poll.open = false;
+    sendPollState(roomPoll);
     reply({ ok: true });
   });
 });

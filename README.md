@@ -25,6 +25,7 @@ Le participant se connecte sur `/` avec `auth.pseudo`. Les espaces en début et 
 | `room:participants` | Serveur → salle | Nom de la salle, puis tableau des pseudos présents après une arrivée, un départ ou une déconnexion. |
 | `poll:open` | Animateur → serveur | Objet `{ room, question, choices }` et fonction de confirmation. |
 | `poll:close` | Animateur → serveur | Nom de la salle et fonction de confirmation. |
+| `poll:vote` | Participant → serveur | Objet `{ pollId, choice }` et fonction de confirmation. `choice` correspond au texte d'un choix du sondage. |
 | `poll:state` | Serveur → animateur et participants de la salle | Nom de la salle, puis état `{ poll, results }` ou `null` si le participant rejoint une salle sans sondage. `results` donne le nombre de votes pour chaque choix, dans l'ordre des choix. |
 
-Les confirmations de `poll:open` et `poll:close` contiennent `{ ok: true }` si l'action a abouti, ou `{ ok: false, reason }` si elle a été refusée.
+Les confirmations de `poll:open`, `poll:close` et `poll:vote` contiennent `{ ok: true }` si l'action a abouti, ou `{ ok: false, reason }` si elle a été refusée. Chaque vote accepté déclenche l'envoi de `poll:state` avec les résultats actualisés. Le serveur garde le vote associé au pseudo même si le participant se déconnecte.

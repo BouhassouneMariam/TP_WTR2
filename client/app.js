@@ -10,12 +10,49 @@ const presencePanel = document.querySelector("#presence-panel");
 const presenceTitle = document.querySelector("#presence-title");
 const participantsList = document.querySelector("#participants");
 const pollPanel = document.querySelector("#poll-panel");
+const voteForm = document.querySelector("#vote-form");
+const voteChoices = document.querySelector("#vote-choices");
+const voteButton = document.querySelector("#vote-submit");
+const voteMessage = document.querySelector("#vote-message");
+let currentPollId = null;
 
 const socket = io({
   autoConnect: false,
   reconnection: false,
   transports: ["websocket"],
 });
+
+function showParticipantPoll(state) {
+  renderPoll(pollPanel, state);
+  voteForm.hidden = !state?.poll.open;
+
+  const pollId = state?.poll.id ?? null;
+  if (pollId === currentPollId) {
+    return;
+  }
+
+  currentPollId = pollId;
+  voteButton.disabled = false;
+  voteMessage.textContent = "";
+
+  const choices = state?.poll.choices ?? [];
+  const options = choices.map((choice) => {
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "choice";
+    radio.value = choice;
+    radio.required = true;
+
+    const label = document.createElement("label");
+    label.append(radio, ` ${choice}`);
+
+    const row = document.createElement("div");
+    row.append(label);
+    return row;
+  });
+
+  voteChoices.replaceChildren(...options);
+}
 
 connectionForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -37,7 +74,7 @@ socket.on("disconnect", () => {
   roomsPanel.hidden = true;
   roomError.hidden = true;
   presencePanel.hidden = true;
-  renderPoll(pollPanel, null);
+  showParticipantPoll(null);
   connectionStatus.textContent = "Déconnecté du serveur.";
 });
 
@@ -81,5 +118,33 @@ socket.on("room:participants", (room, pseudos) => {
 });
 
 socket.on("poll:state", (_room, state) => {
-  renderPoll(pollPanel, state);
+  showParticipantPoll(state);
+});
+
+voteForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const selectedChoice = voteChoices.querySelector("input:checked");
+  if (!selectedChoice || currentPollId === null || voteForm.hidden || voteButton.disabled) {
+    return;
+  }
+
+  const pollId = currentPollId;
+  voteButton.disabled = true;
+  voteMessage.textContent = "";
+
+  socket.timeout(5000).emit("poll:vote", { pollId, choice: selectedChoice.value }, (error, result) => {
+    if (currentPollId !== pollId) {
+      return;
+    }
+
+    if (error) {
+      voteMessage.textContent = "Le serveur n'a pas répondu.";
+      voteButton.disabled = false;
+    } else if (result.ok) {
+      voteMessage.textContent = "Vote accepté.";
+    } else {
+      voteMessage.textContent = result.reason;
+      voteButton.disabled = false;
+    }
+  });
 });
