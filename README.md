@@ -1,5 +1,7 @@
 # TP Web Temps Réel 2
 
+[Dépôt Git](https://github.com/BouhassouneMariam/TP_WTR2)
+
 ## Lancement
 
 Avec Docker démarré, exécuter depuis la racine du projet :
@@ -12,13 +14,35 @@ Ouvrir http://localhost:3000, saisir un pseudo, puis rejoindre une salle.
 
 L'espace animateur est accessible sur http://localhost:3000/animateur.html. Le token de test est `tp-wtr2-test`. Pour le changer, copier `.env.example` vers `.env` à la racine du projet et modifier `ANIMATEUR_TOKEN` avant le lancement.
 
+## Fonctionnalités
+
+| Exigence | Fonctionnalité | État |
+| --- | --- | --- |
+| F1 | Connexion par pseudo avec refus motivé | Terminée |
+| F2 | Trois salles et une seule salle par participant | Terminée |
+| F3 | Liste des présents mise à jour en direct | Terminée |
+| F4 | Espace animateur séparé et protégé par token | Terminée |
+| F5 | Ouverture d'un sondage de 2 à 4 choix avec confirmation ou motif de refus | Terminée |
+| F6 | Clôture du sondage et affichage des résultats finaux | Terminée |
+| F7 | Réception du sondage et de ses résultats à l'ouverture ou à l'arrivée dans la salle | Terminée |
+| F8 | Validation du vote et réponse directe au participant | Terminée |
+| F9 | Résultats en direct pour la salle concernée et l'animateur | Terminée |
+| F10 | Un seul vote par pseudo et par sondage, même après reconnexion | Terminée |
+| B1 | Retour automatique dans la salle et affichage du choix voté après une coupure | Non réalisé |
+| B2 | Durée du sondage, décompte et clôture automatique | Non réalisé |
+| B3 | Compteurs de présence et de votants par salle côté animateur | Non réalisé |
+| B4 | Message de l'animateur à un seul participant | Non réalisé |
+
 ## Événements Socket.IO
 
 Le participant se connecte sur `/` avec `auth.pseudo`. Les espaces en début et en fin de pseudo sont ignorés. L'animateur se connecte à l'espace Socket.IO `/animateur` avec `auth.token`.
 
 | Événement | Sens | Données |
 | --- | --- | --- |
+| `connect` | Socket.IO → client | Aucun argument. Signale une connexion acceptée. |
 | `connect_error` | Serveur → client | Objet d'erreur dont `message` indique le motif du refus. |
+| `connection` | Socket.IO → serveur | Socket du participant ou de l'animateur connecté. |
+| `disconnect` | Socket.IO → client et serveur | Raison de la déconnexion. |
 | `rooms:list` | Serveur → client | Tableau des noms des salles, envoyé à la connexion. |
 | `room:join` | Client → serveur | Nom de la salle à rejoindre. |
 | `room:error` | Serveur → client | Motif du refus de rejoindre la salle. |
