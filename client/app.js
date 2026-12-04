@@ -9,6 +9,7 @@ const roomError = document.querySelector("#room-error");
 const presencePanel = document.querySelector("#presence-panel");
 const presenceTitle = document.querySelector("#presence-title");
 const participantsList = document.querySelector("#participants");
+const pollPanel = document.querySelector("#poll-panel");
 
 const socket = io({
   autoConnect: false,
@@ -36,6 +37,7 @@ socket.on("disconnect", () => {
   roomsPanel.hidden = true;
   roomError.hidden = true;
   presencePanel.hidden = true;
+  renderPoll(pollPanel, null);
   connectionStatus.textContent = "Déconnecté du serveur.";
 });
 
@@ -76,4 +78,8 @@ socket.on("room:participants", (room, pseudos) => {
   presenceTitle.textContent = `Présents dans ${room.toLowerCase()}`;
   participantsList.replaceChildren(...items);
   presencePanel.hidden = false;
+});
+
+socket.on("poll:state", (_room, state) => {
+  renderPoll(pollPanel, state);
 });

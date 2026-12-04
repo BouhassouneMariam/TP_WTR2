@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sondages en direct</title>
     <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/poll.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
     <main>
       <h1>Sondages en direct</h1>
+      <a href="/animateur.html">Espace animateur</a>
       <form id="connection-form">
         <label for="pseudo">Pseudo</label>
         <input id="pseudo" name="pseudo" autocomplete="nickname">
@@ -28,6 +30,12 @@
         <section id="presence-panel" hidden>
           <h2 id="presence-title">Présents</h2>
           <ul id="participants" aria-live="polite"></ul>
+        </section>
+
+        <section id="poll-panel" hidden>
+          <h2 class="poll-question"></h2>
+          <p class="poll-status" role="status"></p>
+          <ul class="poll-results" aria-live="polite"></ul>
         </section>
       </section>
     </main>

@@ -7,14 +7,32 @@ type Participant = {
   room: string | null;
 };
 
+type Poll = {
+  id: number;
+  room: string;
+  question: string;
+  choices: string[];
+  open: boolean;
+};
+
+type PollState = {
+  poll: Poll;
+  results: number[];
+};
+
+type PollReply = (result: { ok: true } | { ok: false; reason: string }) => void;
+
 type ClientToServerEvents = {
   "room:join": (room: unknown) => void;
+  "poll:open": (payload: unknown, reply: PollReply) => void;
+  "poll:close": (room: unknown, reply: PollReply) => void;
 };
 
 type ServerToClientEvents = {
   "rooms:list": (rooms: string[]) => void;
   "room:participants": (room: string, pseudos: string[]) => void;
   "room:error": (reason: string) => void;
+  "poll:state": (room: string, state: PollState | null) => void;
 };
 
 const app = express();
@@ -22,6 +40,9 @@ const httpServer = createServer(app);
 const port = 3001;
 const rooms = ["Salle 1", "Salle 2", "Salle 3"];
 const participants = new Map<string, Participant>();
+const polls = new Map<string, PollState>();
+const animateurToken = process.env.ANIMATEUR_TOKEN;
+let nextPollId = 1;
 
 const io = new Server<
   ClientToServerEvents,
@@ -29,6 +50,12 @@ const io = new Server<
   Record<never, never>,
   Participant
 >(httpServer, { transports: ["websocket"] });
+
+const animateurs = io.of("/animateur");
+
+function isRoom(room: unknown): room is string {
+  return typeof room === "string" && rooms.includes(room);
+}
 
 function sendParticipants(room: string) {
   const pseudos: string[] = [];
@@ -40,6 +67,12 @@ function sendParticipants(room: string) {
   }
 
   io.to(room).emit("room:participants", room, pseudos);
+}
+
+function sendPollState(state: PollState) {
+  const { room } = state.poll;
+  io.to(room).emit("poll:state", room, state);
+  animateurs.emit("poll:state", room, state);
 }
 
 io.use((socket, next) => {
@@ -78,7 +111,7 @@ io.on("connection", (socket) => {
   socket.emit("rooms:list", rooms);
 
   socket.on("room:join", (room) => {
-    if (typeof room !== "string" || !rooms.includes(room)) {
+    if (!isRoom(room)) {
       socket.emit("room:error", "Cette salle n'existe pas.");
       return;
     }
@@ -100,12 +133,95 @@ io.on("connection", (socket) => {
     }
 
     sendParticipants(room);
+    socket.emit("poll:state", room, polls.get(room) ?? null);
   });
 
   socket.on("disconnect", () => {
     if (participant.room !== null) {
       sendParticipants(participant.room);
     }
+  });
+});
+
+animateurs.use((socket, next) => {
+  if (!animateurToken || socket.handshake.auth?.token !== animateurToken) {
+    return next(new Error("Token animateur incorrect."));
+  }
+
+  next();
+});
+
+animateurs.on("connection", (socket) => {
+  socket.emit("rooms:list", rooms);
+  for (const [room, state] of polls) {
+    socket.emit("poll:state", room, state);
+  }
+
+  socket.on("poll:open", (payload, reply) => {
+    if (typeof reply !== "function") {
+      return;
+    }
+
+    if (typeof payload !== "object" || payload === null) {
+      return reply({ ok: false, reason: "Le sondage est invalide." });
+    }
+
+    const { room, question, choices } = payload as {
+      room?: unknown;
+      question?: unknown;
+      choices?: unknown;
+    };
+
+    if (!isRoom(room)) {
+      return reply({ ok: false, reason: "Cette salle n'existe pas." });
+    }
+
+    if (typeof question !== "string" || question.trim() === "") {
+      return reply({ ok: false, reason: "La question est obligatoire." });
+    }
+
+    if (!Array.isArray(choices) || choices.length < 2 || choices.length > 4) {
+      return reply({ ok: false, reason: "Le sondage doit proposer de 2 à 4 choix." });
+    }
+
+    const cleanedChoices = choices.map((choice: unknown) => {
+      return typeof choice === "string" ? choice.trim() : "";
+    });
+    if (cleanedChoices.includes("") || new Set(cleanedChoices).size !== cleanedChoices.length) {
+      return reply({ ok: false, reason: "Les choix doivent être renseignés et différents." });
+    }
+
+    if (polls.get(room)?.poll.open) {
+      return reply({ ok: false, reason: "Un sondage est déjà ouvert dans cette salle." });
+    }
+
+    const state: PollState = {
+      poll: { id: nextPollId++, room, question: question.trim(), choices: cleanedChoices, open: true },
+      results: cleanedChoices.map(() => 0),
+    };
+
+    polls.set(room, state);
+    sendPollState(state);
+    reply({ ok: true });
+  });
+
+  socket.on("poll:close", (room, reply) => {
+    if (typeof reply !== "function") {
+      return;
+    }
+
+    if (!isRoom(room)) {
+      return reply({ ok: false, reason: "Cette salle n'existe pas." });
+    }
+
+    const state = polls.get(room);
+    if (!state?.poll.open) {
+      return reply({ ok: false, reason: "Aucun sondage ouvert dans cette salle." });
+    }
+
+    state.poll.open = false;
+    sendPollState(state);
+    reply({ ok: true });
   });
 });
 

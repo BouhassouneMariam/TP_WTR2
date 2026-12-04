@@ -1,6 +1,8 @@
 services:
   server:
     build: ./server
+    environment:
+      ANIMATEUR_TOKEN: "${ANIMATEUR_TOKEN:-tp-wtr2-test}"
   client:
     build: ./client
     depends_on:
