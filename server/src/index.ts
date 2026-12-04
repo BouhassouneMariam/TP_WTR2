@@ -37,13 +37,14 @@ type RoomStats = {
   voted: number;
 };
 
-type PollReply = (result: { ok: true } | { ok: false; reason: string }) => void;
+type ActionReply = (result: { ok: true } | { ok: false; reason: string }) => void;
 
 type ClientToServerEvents = {
   "room:join": (room: unknown) => void;
-  "poll:open": (payload: unknown, reply: PollReply) => void;
-  "poll:close": (room: unknown, reply: PollReply) => void;
-  "poll:vote": (payload: unknown, reply: PollReply) => void;
+  "poll:open": (payload: unknown, reply: ActionReply) => void;
+  "poll:close": (room: unknown, reply: ActionReply) => void;
+  "poll:vote": (payload: unknown, reply: ActionReply) => void;
+  "message:send": (payload: unknown, reply: ActionReply) => void;
 };
 
 type ServerToClientEvents = {
@@ -52,6 +53,7 @@ type ServerToClientEvents = {
   "room:error": (reason: string) => void;
   "room:stats": (stats: RoomStats) => void;
   "poll:state": (room: string, state: PollState | null) => void;
+  "message:private": (message: string) => void;
 };
 
 const app = express();
@@ -97,6 +99,7 @@ function getRoomStats(room: string, pseudos = getRoomPseudos(room)): RoomStats {
 function sendParticipants(room: string) {
   const pseudos = getRoomPseudos(room);
   io.to(room).emit("room:participants", room, pseudos);
+  animateurs.emit("room:participants", room, pseudos);
   animateurs.emit("room:stats", getRoomStats(room, pseudos));
 }
 
@@ -236,11 +239,42 @@ animateurs.use((socket, next) => {
 animateurs.on("connection", (socket) => {
   socket.emit("rooms:list", rooms);
   for (const room of rooms) {
-    socket.emit("room:stats", getRoomStats(room));
+    const pseudos = getRoomPseudos(room);
+    socket.emit("room:stats", getRoomStats(room, pseudos));
+    socket.emit("room:participants", room, pseudos);
   }
   for (const [room, roomPoll] of polls) {
     socket.emit("poll:state", room, getPollState(roomPoll));
   }
+
+  socket.on("message:send", (payload, reply) => {
+    if (typeof reply !== "function") {
+      return;
+    }
+
+    if (typeof payload !== "object" || payload === null) {
+      return reply({ ok: false, reason: "Le message est invalide." });
+    }
+
+    const { room, pseudo, message } = payload as { room?: unknown; pseudo?: unknown; message?: unknown };
+    if (!isRoom(room)) {
+      return reply({ ok: false, reason: "Cette salle n'existe pas." });
+    }
+
+    if (typeof message !== "string" || message.trim() === "") {
+      return reply({ ok: false, reason: "Le message est obligatoire." });
+    }
+
+    const recipient = [...io.sockets.sockets.values()].find(({ data }) => {
+      return data.room === room && data.pseudo === pseudo;
+    });
+    if (!recipient) {
+      return reply({ ok: false, reason: "Ce participant n'est pas présent dans cette salle." });
+    }
+
+    recipient.emit("message:private", message.trim());
+    reply({ ok: true });
+  });
 
   socket.on("poll:open", (payload, reply) => {
     if (typeof reply !== "function") {

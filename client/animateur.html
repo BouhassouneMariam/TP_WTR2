@@ -36,6 +36,22 @@
         <label for="room">Salle</label>
         <select id="room"></select>
 
+        <form id="message-form">
+          <fieldset>
+            <legend>Message privé</legend>
+            <p>
+              <label for="message-recipient">Destinataire</label>
+              <select id="message-recipient" required></select>
+            </p>
+            <p>
+              <label for="message-text">Message</label>
+              <input id="message-text" required>
+            </p>
+            <button type="submit" disabled>Envoyer</button>
+          </fieldset>
+        </form>
+        <p id="message-status" role="status"></p>
+
         <form id="poll-form">
           <p>
             <label for="question">Question</label>

@@ -6,6 +6,8 @@ const roomsPanel = document.querySelector("#rooms-panel");
 const roomForm = document.querySelector("#room-form");
 const roomSelect = document.querySelector("#room");
 const roomError = document.querySelector("#room-error");
+const privateMessagesPanel = document.querySelector("#private-messages-panel");
+const privateMessages = document.querySelector("#private-messages");
 const presencePanel = document.querySelector("#presence-panel");
 const presenceTitle = document.querySelector("#presence-title");
 const participantsList = document.querySelector("#participants");
@@ -73,6 +75,8 @@ socket.on("disconnect", () => {
   connectButton.disabled = false;
   roomsPanel.hidden = true;
   roomError.hidden = true;
+  privateMessagesPanel.hidden = true;
+  privateMessages.replaceChildren();
   presencePanel.hidden = true;
   showParticipantPoll(null);
   connectionStatus.textContent = "Déconnecté du serveur.";
@@ -103,6 +107,13 @@ roomForm.addEventListener("submit", (event) => {
 socket.on("room:error", (reason) => {
   roomError.textContent = reason;
   roomError.hidden = false;
+});
+
+socket.on("message:private", (message) => {
+  const item = document.createElement("li");
+  item.textContent = message;
+  privateMessagesPanel.hidden = false;
+  privateMessages.append(item);
 });
 
 socket.on("room:participants", (room, pseudos) => {
