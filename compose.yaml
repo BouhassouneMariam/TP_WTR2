@@ -1,0 +1,9 @@
+services:
+  server:
+    build: ./server
+  client:
+    build: ./client
+    depends_on:
+      - server
+    ports:
+      - "3000:80"
