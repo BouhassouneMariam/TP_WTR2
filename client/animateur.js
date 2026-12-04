@@ -3,6 +3,7 @@ const tokenInput = document.querySelector("#token");
 const connectButton = tokenForm.querySelector("button");
 const connectionStatus = document.querySelector("#connection-status");
 const animateurPanel = document.querySelector("#animateur-panel");
+const roomStats = document.querySelector("#room-stats");
 const roomSelect = document.querySelector("#room");
 const pollForm = document.querySelector("#poll-form");
 const questionInput = document.querySelector("#question");
@@ -11,6 +12,7 @@ const closeButton = document.querySelector("#close-poll");
 const pollPanel = document.querySelector("#poll-panel");
 const pollMessage = document.querySelector("#poll-message");
 const polls = new Map();
+const statsCells = new Map();
 
 const socket = io("/animateur", {
   autoConnect: false,
@@ -56,6 +58,7 @@ socket.on("connect_error", (error) => {
 
 socket.on("disconnect", () => {
   polls.clear();
+  statsCells.clear();
   showRoomPoll();
   pollMessage.textContent = "";
   tokenForm.hidden = false;
@@ -73,7 +76,29 @@ socket.on("rooms:list", (rooms) => {
   });
 
   roomSelect.replaceChildren(...options);
+
+  const rows = rooms.map((room) => {
+    const row = document.createElement("tr");
+    const name = document.createElement("th");
+    const present = document.createElement("td");
+    const voted = document.createElement("td");
+    name.scope = "row";
+    name.textContent = room;
+    row.append(name, present, voted);
+    statsCells.set(room, { present, voted });
+    return row;
+  });
+
+  roomStats.replaceChildren(...rows);
   showRoomPoll();
+});
+
+socket.on("room:stats", ({ room, present, voted }) => {
+  const cells = statsCells.get(room);
+  if (cells) {
+    cells.present.textContent = String(present);
+    cells.voted.textContent = String(voted);
+  }
 });
 
 roomSelect.addEventListener("change", () => {

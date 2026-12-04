@@ -31,6 +31,12 @@ type PollState = {
   results: number[];
 };
 
+type RoomStats = {
+  room: string;
+  present: number;
+  voted: number;
+};
+
 type PollReply = (result: { ok: true } | { ok: false; reason: string }) => void;
 
 type ClientToServerEvents = {
@@ -44,6 +50,7 @@ type ServerToClientEvents = {
   "rooms:list": (rooms: string[]) => void;
   "room:participants": (room: string, pseudos: string[]) => void;
   "room:error": (reason: string) => void;
+  "room:stats": (stats: RoomStats) => void;
   "poll:state": (room: string, state: PollState | null) => void;
 };
 
@@ -69,7 +76,7 @@ function isRoom(room: unknown): room is string {
   return typeof room === "string" && rooms.includes(room);
 }
 
-function sendParticipants(room: string) {
+function getRoomPseudos(room: string) {
   const pseudos: string[] = [];
 
   for (const participant of participants.values()) {
@@ -78,7 +85,19 @@ function sendParticipants(room: string) {
     }
   }
 
+  return pseudos;
+}
+
+function getRoomStats(room: string, pseudos = getRoomPseudos(room)): RoomStats {
+  const votes = polls.get(room)?.votes;
+  const voted = votes ? pseudos.filter((pseudo) => votes.has(pseudo)).length : 0;
+  return { room, present: pseudos.length, voted };
+}
+
+function sendParticipants(room: string) {
+  const pseudos = getRoomPseudos(room);
   io.to(room).emit("room:participants", room, pseudos);
+  animateurs.emit("room:stats", getRoomStats(room, pseudos));
 }
 
 function getPollState({ poll, votes }: RoomPoll): PollState {
@@ -96,6 +115,7 @@ function sendPollState(roomPoll: RoomPoll) {
   const { room } = roomPoll.poll;
   io.to(room).emit("poll:state", room, state);
   animateurs.emit("poll:state", room, state);
+  animateurs.emit("room:stats", getRoomStats(room));
 }
 
 io.use((socket, next) => {
@@ -215,6 +235,9 @@ animateurs.use((socket, next) => {
 
 animateurs.on("connection", (socket) => {
   socket.emit("rooms:list", rooms);
+  for (const room of rooms) {
+    socket.emit("room:stats", getRoomStats(room));
+  }
   for (const [room, roomPoll] of polls) {
     socket.emit("poll:state", room, getPollState(roomPoll));
   }

@@ -30,7 +30,7 @@ L'espace animateur est accessible sur http://localhost:3000/animateur.html. Le t
 | F10 | Un seul vote par pseudo et par sondage, même après reconnexion | Terminée |
 | B1 | Retour automatique dans la salle et affichage du choix voté après une coupure | Non réalisé |
 | B2 | Durée du sondage, décompte et clôture automatique | Non réalisé |
-| B3 | Compteurs de présence et de votants par salle côté animateur | Non réalisé |
+| B3 | Compteurs de présence et de votants par salle côté animateur | Réalisé |
 | B4 | Message de l'animateur à un seul participant | Non réalisé |
 
 ## Événements Socket.IO
@@ -47,6 +47,7 @@ Le participant se connecte sur `/` avec `auth.pseudo`. Les espaces en début et 
 | `room:join` | Client → serveur | Nom de la salle à rejoindre. |
 | `room:error` | Serveur → client | Motif du refus de rejoindre la salle. |
 | `room:participants` | Serveur → salle | Nom de la salle, puis tableau des pseudos présents après une arrivée, un départ ou une déconnexion. |
+| `room:stats` | Serveur → animateur | Objet `{ room, present, voted }`. `present` est le nombre de présents dans la salle et `voted` le nombre d'entre eux ayant voté au dernier sondage de la salle. |
 | `poll:open` | Animateur → serveur | Objet `{ room, question, choices }` et fonction de confirmation. |
 | `poll:close` | Animateur → serveur | Nom de la salle et fonction de confirmation. |
 | `poll:vote` | Participant → serveur | Objet `{ pollId, choice }` et fonction de confirmation. `choice` correspond au texte d'un choix du sondage. |

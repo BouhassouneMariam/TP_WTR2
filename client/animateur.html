@@ -21,6 +21,18 @@
       <p id="connection-status" role="status"></p>
 
       <section id="animateur-panel" hidden>
+        <table>
+          <caption>Présence et votes par salle</caption>
+          <thead>
+            <tr>
+              <th scope="col">Salle</th>
+              <th scope="col">Présents</th>
+              <th scope="col">Présents ayant voté</th>
+            </tr>
+          </thead>
+          <tbody id="room-stats"></tbody>
+        </table>
+
         <label for="room">Salle</label>
         <select id="room"></select>
 
