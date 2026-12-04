@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sondages en direct</title>
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/poll.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Sondages en direct</h1>
+      <a href="/animateur.html">Espace animateur</a>
+      <form id="connection-form">
+        <label for="pseudo">Pseudo</label>
+        <input id="pseudo" name="pseudo" autocomplete="nickname">
+        <button type="submit">Se connecter</button>
+      </form>
+      <p id="connection-status" role="status"></p>
+
+      <section id="rooms-panel" hidden>
+        <form id="room-form">
+          <label for="room">Salle</label>
+          <select id="room" name="room" required></select>
+          <button type="submit">Rejoindre</button>
+        </form>
+        <p id="room-error" role="status" hidden></p>
+
+        <section id="private-messages-panel" hidden>
+          <h2>Messages de l'animateur</h2>
+          <ul id="private-messages" aria-live="polite"></ul>
+        </section>
+
+        <section id="presence-panel" hidden>
+          <h2 id="presence-title">Présents</h2>
+          <ul id="participants" aria-live="polite"></ul>
+        </section>
+
+        <section id="poll-panel" hidden>
+          <h2 class="poll-question"></h2>
+          <p class="poll-status" role="status"></p>
+          <p class="poll-countdown" role="timer" hidden></p>
+          <ul class="poll-results" aria-live="polite"></ul>
+          <form id="vote-form" hidden>
+            <fieldset>
+              <legend>Votre choix</legend>
+              <div id="vote-choices"></div>
+              <button id="vote-submit" type="submit">Voter</button>
+            </fieldset>
+          </form>
+          <p id="vote-message" role="status"></p>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>

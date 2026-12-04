@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Espace animateur</title>
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/poll.js" defer></script>
+    <script src="/animateur.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Espace animateur</h1>
+      <a href="/">Espace participant</a>
+
+      <form id="token-form">
+        <label for="token">Token animateur</label>
+        <input id="token" type="password">
+        <button type="submit">Se connecter</button>
+      </form>
+      <p id="connection-status" role="status"></p>
+
+      <section id="animateur-panel" hidden>
+        <table>
+          <caption>Présence et votes par salle</caption>
+          <thead>
+            <tr>
+              <th scope="col">Salle</th>
+              <th scope="col">Présents</th>
+              <th scope="col">Présents ayant voté</th>
+            </tr>
+          </thead>
+          <tbody id="room-stats"></tbody>
+        </table>
+
+        <label for="room">Salle</label>
+        <select id="room"></select>
+
+        <form id="message-form">
+          <fieldset>
+            <legend>Message privé</legend>
+            <p>
+              <label for="message-recipient">Destinataire</label>
+              <select id="message-recipient" required></select>
+            </p>
+            <p>
+              <label for="message-text">Message</label>
+              <input id="message-text" required>
+            </p>
+            <button type="submit" disabled>Envoyer</button>
+          </fieldset>
+        </form>
+        <p id="message-status" role="status"></p>
+
+        <form id="poll-form">
+          <p>
+            <label for="question">Question</label>
+            <input id="question" required>
+          </p>
+          <p>
+            <label for="choice-1">Choix 1</label>
+            <input id="choice-1" class="choice" required>
+          </p>
+          <p>
+            <label for="choice-2">Choix 2</label>
+            <input id="choice-2" class="choice" required>
+          </p>
+          <p>
+            <label for="choice-3">Choix 3 (facultatif)</label>
+            <input id="choice-3" class="choice">
+          </p>
+          <p>
+            <label for="choice-4">Choix 4 (facultatif)</label>
+            <input id="choice-4" class="choice">
+          </p>
+          <p>
+            <label for="duration">Durée en secondes (facultative)</label>
+            <input id="duration" type="number" min="1" max="2147483" step="1">
+          </p>
+          <button type="submit">Ouvrir le sondage</button>
+          <button id="close-poll" type="button" disabled>Clôturer le sondage</button>
+        </form>
+        <p id="poll-message" role="status"></p>
+
+        <section id="poll-panel" hidden>
+          <h2 class="poll-question"></h2>
+          <p class="poll-status" role="status"></p>
+          <p class="poll-countdown" role="timer" hidden></p>
+          <ul class="poll-results" aria-live="polite"></ul>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>
