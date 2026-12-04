@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { performance } from "node:perf_hooks";
 import express from "express";
 import { Server } from "socket.io";
 
@@ -24,11 +25,14 @@ type Vote = {
 type RoomPoll = {
   poll: Poll;
   votes: Map<Participant["pseudo"], Vote>;
+  closesAt: number | null;
+  closeTimer?: NodeJS.Timeout;
 };
 
 type PollState = {
   poll: Poll;
   results: number[];
+  remainingMs: number | null;
 };
 
 type RoomStats = {
@@ -63,6 +67,7 @@ const rooms = ["Salle 1", "Salle 2", "Salle 3"];
 const participants = new Map<string, Participant>();
 const polls = new Map<string, RoomPoll>();
 const animateurToken = process.env.ANIMATEUR_TOKEN;
+const maxDurationSeconds = Math.floor(2_147_483_647 / 1000);
 let nextPollId = 1;
 
 const io = new Server<
@@ -103,14 +108,18 @@ function sendParticipants(room: string) {
   animateurs.emit("room:stats", getRoomStats(room, pseudos));
 }
 
-function getPollState({ poll, votes }: RoomPoll): PollState {
+function getPollState({ poll, votes, closesAt }: RoomPoll): PollState {
   const counts = new Map<string, number>();
 
   for (const { choice } of votes.values()) {
     counts.set(choice, (counts.get(choice) ?? 0) + 1);
   }
 
-  return { poll, results: poll.choices.map((choice) => counts.get(choice) ?? 0) };
+  const remainingMs = poll.open && closesAt !== null
+    ? Math.max(0, Math.ceil(closesAt - performance.now()))
+    : null;
+
+  return { poll, results: poll.choices.map((choice) => counts.get(choice) ?? 0), remainingMs };
 }
 
 function sendPollState(roomPoll: RoomPoll) {
@@ -119,6 +128,17 @@ function sendPollState(roomPoll: RoomPoll) {
   io.to(room).emit("poll:state", room, state);
   animateurs.emit("poll:state", room, state);
   animateurs.emit("room:stats", getRoomStats(room));
+}
+
+function closePoll(roomPoll: RoomPoll) {
+  if (!roomPoll.poll.open) {
+    return;
+  }
+
+  clearTimeout(roomPoll.closeTimer);
+  roomPoll.closeTimer = undefined;
+  roomPoll.poll.open = false;
+  sendPollState(roomPoll);
 }
 
 io.use((socket, next) => {
@@ -203,6 +223,10 @@ io.on("connection", (socket) => {
       return reply({ ok: false, reason: "Vous n'êtes pas dans la salle de ce sondage." });
     }
 
+    if (roomPoll.closesAt !== null && performance.now() >= roomPoll.closesAt) {
+      closePoll(roomPoll);
+    }
+
     if (!poll.open) {
       return reply({ ok: false, reason: "Ce sondage est clôturé." });
     }
@@ -285,10 +309,11 @@ animateurs.on("connection", (socket) => {
       return reply({ ok: false, reason: "Le sondage est invalide." });
     }
 
-    const { room, question, choices } = payload as {
+    const { room, question, choices, durationSeconds } = payload as {
       room?: unknown;
       question?: unknown;
       choices?: unknown;
+      durationSeconds?: unknown;
     };
 
     if (!isRoom(room)) {
@@ -310,14 +335,27 @@ animateurs.on("connection", (socket) => {
       return reply({ ok: false, reason: "Les choix doivent être renseignés et différents." });
     }
 
+    if (durationSeconds !== undefined && (
+      typeof durationSeconds !== "number" || !Number.isInteger(durationSeconds)
+      || durationSeconds < 1 || durationSeconds > maxDurationSeconds
+    )) {
+      return reply({ ok: false, reason: `La durée doit aller de 1 à ${maxDurationSeconds} secondes entières.` });
+    }
+
     if (polls.get(room)?.poll.open) {
       return reply({ ok: false, reason: "Un sondage est déjà ouvert dans cette salle." });
     }
 
+    const durationMs = durationSeconds === undefined ? null : durationSeconds * 1000;
     const roomPoll: RoomPoll = {
       poll: { id: nextPollId++, room, question: question.trim(), choices: cleanedChoices, open: true },
       votes: new Map(),
+      closesAt: durationMs === null ? null : performance.now() + durationMs,
     };
+
+    if (durationMs !== null) {
+      roomPoll.closeTimer = setTimeout(() => closePoll(roomPoll), durationMs);
+    }
 
     polls.set(room, roomPoll);
     sendPollState(roomPoll);
@@ -338,8 +376,7 @@ animateurs.on("connection", (socket) => {
       return reply({ ok: false, reason: "Aucun sondage ouvert dans cette salle." });
     }
 
-    roomPoll.poll.open = false;
-    sendPollState(roomPoll);
+    closePoll(roomPoll);
     reply({ ok: true });
   });
 });

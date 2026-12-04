@@ -12,6 +12,7 @@ const messageButton = messageForm.querySelector("button");
 const messageStatus = document.querySelector("#message-status");
 const pollForm = document.querySelector("#poll-form");
 const questionInput = document.querySelector("#question");
+const durationInput = document.querySelector("#duration");
 const choiceInputs = pollForm.querySelectorAll(".choice");
 const closeButton = document.querySelector("#close-poll");
 const pollPanel = document.querySelector("#poll-panel");
@@ -177,7 +178,7 @@ messageForm.addEventListener("submit", (event) => {
 });
 
 socket.on("poll:state", (room, state) => {
-  polls.set(room, state);
+  polls.set(room, withPollDeadline(state));
   if (room === roomSelect.value) {
     showRoomPoll();
   }
@@ -193,6 +194,7 @@ pollForm.addEventListener("submit", (event) => {
     room: roomSelect.value,
     question: questionInput.value,
     choices,
+    durationSeconds: durationInput.value === "" ? undefined : durationInput.valueAsNumber,
   }, "Sondage ouvert.");
 });
 

@@ -129,7 +129,7 @@ socket.on("room:participants", (room, pseudos) => {
 });
 
 socket.on("poll:state", (_room, state) => {
-  showParticipantPoll(state);
+  showParticipantPoll(withPollDeadline(state));
 });
 
 voteForm.addEventListener("submit", (event) => {
